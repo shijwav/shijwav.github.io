@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Practice Quiz – Computer Networks</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Lato, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: #fff;
+    color: #202122;
+  }
+  .topbar { height: 8px; background: #3b4a5e; }
+  .redline { height: 3px; background: #d43a2f; }
+  .titlebar {
+    padding: 14px 24px;
+    font-size: 22px;
+    font-weight: 700;
+    border-bottom: 1px solid #e3e3e3;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 10px 24px 120px; }
+  .question { padding: 28px 0 22px; border-bottom: 1px solid #ececec; display: none; }
+  .question.active { display: block; }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding-top: 22px; }
+  .nav .pos { color: #6e7376; font-size: 15px; }
+  .nav button:disabled { visibility: hidden; }
+  .qhead { display: flex; justify-content: space-between; align-items: center; }
+  .qtitle { font-size: 20px; font-weight: 700; }
+  .qtitle span { font-weight: 400; }
+  .bookmark {
+    background: none; border: none; cursor: pointer; padding: 4px;
+    color: #494c4e;
+  }
+  .bookmark svg { width: 20px; height: 20px; }
+  .bookmark.on svg { fill: #006fbf; color: #006fbf; }
+  .listen {
+    display: inline-flex; align-items: stretch;
+    border: 1px solid #b4b4b4; border-radius: 3px;
+    margin: 10px 0 18px 18px; font-size: 14px; font-weight: 700;
+    background: #fff; overflow: hidden; user-select: none;
+  }
+  .listen > div { padding: 4px 10px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .listen > div + div { border-left: 1px solid #b4b4b4; }
+  .listen > div:hover { background: #f2f2f2; }
+  .prompt { font-size: 19px; line-height: 1.45; margin: 0 0 18px 12px; }
+  textarea {
+    width: calc(100% - 12px); margin-left: 12px; min-height: 120px;
+    font: inherit; font-size: 17px; padding: 10px 12px;
+    border: 1px solid #b4b4b4; border-radius: 4px; resize: vertical;
+  }
+  textarea:focus { outline: 2px solid #006fbf; border-color: #006fbf; }
+  textarea[readonly] { background: #fafafa; }
+  .saved-note { margin: 6px 0 0 12px; font-size: 13px; color: #6e7376; font-style: italic; min-height: 16px; }
+  .answer {
+    display: none; margin: 16px 0 0 12px; padding: 14px 16px;
+    background: #f1f7fc; border-left: 4px solid #006fbf; border-radius: 3px;
+    font-size: 16px; line-height: 1.5;
+  }
+  .answer b { display: block; margin-bottom: 4px; }
+  .grade { margin-top: 10px; display: flex; gap: 14px; font-size: 15px; }
+  .grade label { cursor: pointer; }
+  .footer {
+    display: flex; align-items: center; gap: 28px;
+    padding: 34px 0 0;
+  }
+  .submit {
+    background: #006fbf; color: #fff; border: none; border-radius: 4px;
+    padding: 12px 30px; font-size: 16px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0,0,0,.25);
+  }
+  .submit:hover { background: #005a9c; }
+  .count { font-style: italic; font-size: 17px; color: #494c4e; }
+  .score {
+    display: none; margin-top: 24px; padding: 16px 18px;
+    border: 1px solid #c9d8e6; border-radius: 4px; background: #f8fbfe; font-size: 17px;
+  }
+  .secondary {
+    background: #fff; color: #006fbf; border: 1px solid #006fbf; border-radius: 4px;
+    padding: 10px 20px; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div class="topbar"></div>
+<div class="redline"></div>
+<div class="titlebar">Practice Quiz – Computer Networks</div>
+
+<div class="wrap">
+  <div id="quiz"></div>
+
+  <div class="nav">
+    <button class="secondary" id="prevBtn">&larr; Previous</button>
+    <span class="pos" id="pos"></span>
+    <button class="secondary" id="nextBtn">Continue &rarr;</button>
+  </div>
+
+  <div class="footer">
+    <button class="submit" id="submitBtn">Submit Quiz</button>
+    <span class="count" id="count">0 of 0 questions saved</span>
+  </div>
+
+  <div class="score" id="score"></div>
+</div>
+
+<script>
+const QUESTIONS = [
+  { q: "Explain the difference between TCP and UDP. Give one application that is better suited to each and say why.",
+    a: "TCP is connection-oriented: it uses a 3-way handshake, guarantees reliable, in-order delivery (sequence numbers, ACKs, retransmission) and provides flow and congestion control. UDP is connectionless and best-effort with minimal header overhead and no retransmission. TCP fits web browsing, email or file transfer where every byte must arrive correctly. UDP fits live video/voice calls, online games or DNS lookups where low latency matters more than occasionally losing a packet." },
+  { q: "Name the five layers of the Internet protocol stack (top to bottom) and give one example protocol for each.",
+    a: "Application (HTTP, DNS, SMTP), Transport (TCP, UDP), Network (IP, ICMP), Link (Ethernet, Wi-Fi/802.11), Physical (copper, fiber, radio signaling). The 7-layer OSI model adds Presentation and Session between Application and Transport." },
+  { q: "Describe the four sources of packet delay in a packet-switched network.",
+    a: "Processing delay (examining the header, checking bit errors, deciding the output link); queuing delay (waiting in the output buffer, depends on congestion); transmission delay (L/R — time to push all the packet's bits onto the link); propagation delay (d/s — time for a bit to travel the physical distance). Total nodal delay = d_proc + d_queue + d_trans + d_prop." },
+  { q: "Walk through what happens when you type www.example.com into a browser and press Enter, up to the page starting to load.",
+    a: "The browser checks its cache, then the OS resolver asks a local DNS server, which (iteratively) queries root → TLD (.com) → authoritative servers to get the IP. The client opens a TCP connection (3-way handshake) to port 443, does a TLS handshake, then sends an HTTP GET request. The server responds with an HTTP response (status code + HTML), and the browser parses it and requests further resources." },
+  { q: "What is the purpose of the TCP three-way handshake? Describe the three messages.",
+    a: "It establishes a connection and synchronizes initial sequence numbers on both sides. 1) Client sends SYN with its initial sequence number. 2) Server replies SYN-ACK with its own ISN and ACKs the client's ISN+1. 3) Client sends ACK acknowledging the server's ISN+1; data can now flow (it can be piggybacked on this ACK)." },
+  { q: "Compare circuit switching and packet switching. Why is packet switching used for the Internet?",
+    a: "Circuit switching reserves a dedicated path and resources (via FDM/TDM) for the whole call, giving guaranteed performance but wasting capacity when idle. Packet switching breaks data into packets that share links on demand (statistical multiplexing) with store-and-forward, so there may be queuing delay and loss. The Internet uses packet switching because bursty data traffic lets far more users share the same links efficiently and it's simpler (no call setup)." },
+  { q: "What does ARP do, and why is it needed?",
+    a: "ARP (Address Resolution Protocol) maps an IP address to a MAC address on the same local network. A host broadcasts an ARP query asking 'who has IP X?' and the owner replies with its MAC; results are cached in an ARP table. It's needed because IP is used for routing between networks, but frames on a LAN are delivered using link-layer (MAC) addresses." },
+  { q: "Explain how NAT works and one advantage and one drawback of it.",
+    a: "A NAT router lets many devices on a private network share one public IP. For outgoing packets it rewrites the source (private IP, port) to (public IP, new port) and stores the mapping in a NAT translation table; replies are translated back. Advantages: conserves IPv4 addresses, hides internal hosts, lets you change ISP without renumbering. Drawbacks: breaks the end-to-end principle, makes incoming connections/P2P harder, routers modify transport-layer ports." },
+  { q: "What is the difference between flow control and congestion control in TCP?",
+    a: "Flow control prevents the sender from overwhelming the receiver's buffer — the receiver advertises a receive window (rwnd). Congestion control prevents senders from overwhelming the network — the sender maintains a congestion window (cwnd) using slow start, congestion avoidance (AIMD) and reacts to loss. The sender limits unacked data to min(rwnd, cwnd)." },
+  { q: "What is a subnet mask? Given 192.168.10.0/26, how many usable host addresses are there and what is the broadcast address?",
+    a: "A subnet mask marks which bits of an IP address are the network portion vs host portion. /26 = 255.255.255.192, leaving 6 host bits → 2^6 = 64 addresses, minus network and broadcast = 62 usable hosts. Range 192.168.10.1–.62, broadcast 192.168.10.63." }
+];
+
+const POINTS = 10;
+const STORE = "netquiz-v1";
+let state = { answers: {}, marks: {}, grades: {}, submitted: false };
+try { state = Object.assign(state, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
+function persist() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
+
+const quiz = document.getElementById("quiz");
+const bookmarkSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';
+
+QUESTIONS.forEach((item, i) => {
+  const el = document.createElement("div");
+  el.className = "question";
+  el.innerHTML = `
+    <div class="qhead">
+      <div class="qtitle">Question ${i + 1} <span>(${POINTS} points)</span></div>
+      <button class="bookmark ${state.marks[i] ? "on" : ""}" title="Bookmark">${bookmarkSvg}</button>
+    </div>
+    <div class="listen">
+      <div title="Menu">&#9776;</div>
+      <div class="say">&#128264; Listen</div>
+      <div class="say">&#9654;</div>
+    </div>
+    <p class="prompt"></p>
+    <textarea placeholder="Type your answer here..."></textarea>
+    <div class="saved-note"></div>
+    <div class="answer">
+      <b>Model answer</b><span class="model"></span>
+      <div class="grade">
+        Self-grade:
+        <label><input type="radio" name="g${i}" value="10"> Full (10)</label>
+        <label><input type="radio" name="g${i}" value="5"> Partial (5)</label>
+        <label><input type="radio" name="g${i}" value="0"> Missed (0)</label>
+      </div>
+    </div>`;
+  el.querySelector(".prompt").textContent = item.q;
+  el.querySelector(".model").textContent = item.a;
+  const ta = el.querySelector("textarea");
+  const note = el.querySelector(".saved-note");
+  ta.value = state.answers[i] || "";
+  if (ta.value.trim()) note.textContent = "Saved";
+
+  let t;
+  ta.addEventListener("input", () => {
+    note.textContent = "Saving...";
+    clearTimeout(t);
+    t = setTimeout(() => {
+      state.answers[i] = ta.value;
+      persist();
+      note.textContent = ta.value.trim() ? "Saved" : "";
+      updateCount();
+    }, 500);
+  });
+
+  el.querySelector(".bookmark").addEventListener("click", e => {
+    state.marks[i] = !state.marks[i];
+    e.currentTarget.classList.toggle("on", state.marks[i]);
+    persist();
+  });
+
+  el.querySelectorAll(".say").forEach(b => b.addEventListener("click", () => {
+    if (!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(item.q));
+  }));
+
+  el.querySelectorAll(`input[name=g${i}]`).forEach(r => {
+    if (String(state.grades[i]) === r.value) r.checked = true;
+    r.addEventListener("change", () => { state.grades[i] = Number(r.value); persist(); showScore(); });
+  });
+
+  quiz.appendChild(el);
+});
+
+function updateCount() {
+  const n = QUESTIONS.filter((_, i) => (state.answers[i] || "").trim()).length;
+  document.getElementById("count").textContent = `${n} of ${QUESTIONS.length} questions saved`;
+}
+
+function lockAndReveal() {
+  document.querySelectorAll("textarea").forEach(t => t.readOnly = true);
+  document.querySelectorAll(".answer").forEach(a => a.style.display = "block");
+  const btn = document.getElementById("submitBtn");
+  btn.textContent = "Retake Quiz";
+  showScore();
+}
+
+function showScore() {
+  const box = document.getElementById("score");
+  const graded = Object.keys(state.grades).length;
+  const total = Object.values(state.grades).reduce((s, v) => s + v, 0);
+  box.style.display = "block";
+  box.innerHTML = `<b>Quiz submitted.</b> Compare your answers with the model answers and self-grade each one.<br><br>
+    Score: <b>${total} / ${QUESTIONS.length * POINTS}</b> (${graded} of ${QUESTIONS.length} graded)`;
+}
+
+document.getElementById("submitBtn").addEventListener("click", () => {
+  if (state.submitted) {
+    if (!confirmRetake()) return;
+    state = { answers: {}, marks: {}, grades: {}, submitted: false };
+    persist();
+    location.reload();
+    return;
+  }
+  state.submitted = true;
+  persist();
+  lockAndReveal();
+  showPage(0);
+});
+
+// inline confirm without a browser dialog
+let retakeArmed = false;
+function confirmRetake() {
+  const btn = document.getElementById("submitBtn");
+  if (retakeArmed) return true;
+  retakeArmed = true;
+  btn.textContent = "Click again to clear answers";
+  setTimeout(() => { retakeArmed = false; if (state.submitted) btn.textContent = "Retake Quiz"; }, 3000);
+  return false;
+}
+
+// one question per page
+let cur = Math.min(state.page || 0, QUESTIONS.length - 1);
+function showPage(i) {
+  cur = i;
+  state.page = i;
+  persist();
+  document.querySelectorAll(".question").forEach((q, k) => q.classList.toggle("active", k === i));
+  document.getElementById("prevBtn").disabled = i === 0;
+  document.getElementById("nextBtn").disabled = i === QUESTIONS.length - 1;
+  document.getElementById("pos").textContent = `Question ${i + 1} of ${QUESTIONS.length}`;
+  window.scrollTo({ top: 0 });
+}
+document.getElementById("prevBtn").addEventListener("click", () => cur > 0 && showPage(cur - 1));
+document.getElementById("nextBtn").addEventListener("click", () => {
+  // save immediately so the counter is right when moving on
+  const ta = document.querySelectorAll("textarea")[cur];
+  state.answers[cur] = ta.value;
+  persist();
+  updateCount();
+  if (cur < QUESTIONS.length - 1) showPage(cur + 1);
+});
+
+showPage(cur);
+updateCount();
+if (state.submitted) lockAndReveal();
+</script>
+</body>
+</html>
